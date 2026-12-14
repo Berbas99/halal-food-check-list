@@ -1,0 +1,1448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>World Halal Food Preferences — Diet Picker</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .food-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease, background-color 0.14s ease;
+    }
+    .food-card:hover {
+      box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.08);
+    }
+    .food-card.state-like {
+      border-color: #10b981;
+      background-color: #f0fdf4;
+    }
+    .food-card.state-tolerate {
+      border-color: #f59e0b;
+      background-color: #fffbeb;
+    }
+    .food-card.state-dislike {
+      border-color: #ef4444;
+      background-color: #fef2f2;
+    }
+
+    .rate-btn {
+      transition: all 0.12s ease;
+      user-select: none;
+    }
+    .rate-btn:active {
+      transform: scale(0.96);
+    }
+    .rate-btn-like.active {
+      background-color: #10b981;
+      color: #ffffff;
+      border-color: #059669;
+      box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+    }
+    .rate-btn-tolerate.active {
+      background-color: #f59e0b;
+      color: #ffffff;
+      border-color: #d97706;
+      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+    }
+    .rate-btn-dislike.active {
+      background-color: #ef4444;
+      color: #ffffff;
+      border-color: #dc2626;
+      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+    }
+
+    .food-pic {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      line-height: 1;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid rgba(15, 23, 42, 0.06);
+    }
+    .food-pic-badge {
+      position: absolute;
+      bottom: 2px;
+      right: 3px;
+      font-size: 11px;
+      line-height: 1;
+      filter: drop-shadow(0 1px 1px rgba(255,255,255,0.9));
+    }
+
+    .cat-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+    .filter-pill.active {
+      background-color: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }
+
+    .toast {
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.hidden-toast {
+      opacity: 0;
+      transform: translateY(16px);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-6xl mx-auto px-4 pt-3 pb-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-xl shadow-sm">
+            🍽️
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">Halal Food Preferences</h1>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                100% Halal
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">Pick what you <span class="text-emerald-700 font-semibold">Like</span>, <span class="text-amber-700 font-semibold">Tolerate</span>, or <span class="text-rose-700 font-semibold">Don't Like</span></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btnResetTop" type="button" class="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 hover:bg-rose-50 rounded-xl border border-slate-200 transition">
+            Reset
+          </button>
+          <button id="btnShareTop" type="button" class="px-3.5 py-2 text-xs sm:text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-sm transition flex items-center gap-1.5">
+            <span>Share Results</span>
+            <span id="topRatedBadge" class="bg-white/20 px-1.5 py-0.5 rounded-md text-[11px]">0</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Progress Bar & Live Counters -->
+      <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-3 flex-wrap">
+          <span class="font-semibold text-slate-700"><span id="statRated">0</span> / <span id="statTotal">0</span> rated</span>
+          <span class="text-emerald-700 font-semibold">😍 <span id="statLike">0</span></span>
+          <span class="text-amber-600 font-semibold">😐 <span id="statTolerate">0</span></span>
+          <span class="text-rose-600 font-semibold">🙅‍♀️ <span id="statDislike">0</span></span>
+        </div>
+        <div class="text-[11px] text-slate-400 font-medium" id="saveIndicator">Auto-saved locally</div>
+      </div>
+      <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden mt-1.5 flex">
+        <div id="barLike" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+        <div id="barTolerate" class="bg-amber-400 h-full transition-all duration-300" style="width: 0%"></div>
+        <div id="barDislike" class="bg-rose-500 h-full transition-all duration-300" style="width: 0%"></div>
+      </div>
+
+      <!-- Search + Status Filter -->
+      <div class="mt-2.5 flex flex-col sm:flex-row gap-2">
+        <div class="relative flex-1">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">🔍</span>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="Search 370+ world halal foods (e.g. lamb, mango, salmon, couscous)..."
+            class="w-full pl-9 pr-8 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition"
+          />
+          <button id="btnClearSearch" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs font-bold px-1">
+            ✕
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="statusFilters">
+          <button type="button" data-status="all" class="filter-pill active whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700">All</button>
+          <button type="button" data-status="unrated" class="filter-pill whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700">Unrated</button>
+          <button type="button" data-status="like" class="filter-pill whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-emerald-700">😍 Like</button>
+          <button type="button" data-status="tolerate" class="filter-pill whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-amber-700">😐 Tolerate</button>
+          <button type="button" data-status="dislike" class="filter-pill whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-rose-700">🙅‍♀️ Don't Like</button>
+        </div>
+      </div>
+
+      <!-- Category Tabs -->
+      <div id="categoryTabs" class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-6xl mx-auto px-4 pt-4">
+    <!-- Quick Guide & Optional Name / Allergies Card -->
+    <section class="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 mb-5 shadow-sm">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 mb-3.5">
+        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-emerald-50 border border-emerald-100">
+          <span class="text-xl">😍</span>
+          <div>
+            <div class="text-xs font-bold text-emerald-900">Like</div>
+            <div class="text-[11px] text-emerald-700">Love it & happy to eat often</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-100">
+          <span class="text-xl">😐</span>
+          <div>
+            <div class="text-xs font-bold text-amber-900">Tolerate</div>
+            <div class="text-[11px] text-amber-700">Okay sometimes, not every day</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-rose-50 border border-rose-100">
+          <span class="text-xl">🙅‍♀️</span>
+          <div>
+            <div class="text-xs font-bold text-rose-900">Don't Like</div>
+            <div class="text-[11px] text-rose-700">Don't eat it at all</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div>
+          <label for="friendName" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Your Name (optional)</label>
+          <input id="friendName" type="text" placeholder="e.g. Sarah" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+        </div>
+        <div>
+          <label for="dietNotes" class="block text-[11px] font-semibold text-slate-500 uppercase tracking-wider mb-1">Allergies / Special Notes (optional)</label>
+          <input id="dietNotes" type="text" placeholder="e.g. Lactose intolerant, allergic to peanuts, love spicy food..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Food Categories & Items Container -->
+    <div id="foodContainer" class="space-y-6"></div>
+
+    <!-- Empty State -->
+    <div id="emptyState" class="hidden text-center py-14 bg-white rounded-2xl border border-slate-200">
+      <div class="text-4xl mb-2">🥗</div>
+      <h3 class="text-base font-bold text-slate-800">No foods match your filter</h3>
+      <p class="text-xs text-slate-500 mt-1">Try clearing your search or switching back to "All".</p>
+      <button id="btnClearFilters" type="button" class="mt-3 px-4 py-2 text-xs font-bold bg-slate-900 text-white rounded-xl hover:bg-slate-800 transition">
+        Show All Foods
+      </button>
+    </div>
+  </main>
+
+  <!-- Floating Bottom Action Bar (Mobile Friendly) -->
+  <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2.5 z-30 shadow-lg">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-3">
+      <div class="text-xs text-slate-600 leading-tight">
+        <span class="font-bold text-slate-900" id="bottomRatedText">0 rated</span>
+        <span class="hidden sm:inline text-slate-400"> · Tap any option again to clear</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnScrollTop" type="button" class="px-3 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition">
+          ↑ Top
+        </button>
+        <button id="btnShareBottom" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition">
+          Done & Share Results ✓
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results & Share Modal -->
+  <div id="shareModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900">Your Food Preferences Summary</h2>
+          <p class="text-xs text-slate-500">Copy and send this straight to your friend on WhatsApp or any chat</p>
+        </div>
+        <button id="btnCloseModal" type="button" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-center">
+            <div class="text-xl font-extrabold text-emerald-700" id="modalLikeCount">0</div>
+            <div class="text-[11px] font-bold text-emerald-800">😍 Like</div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-center">
+            <div class="text-xl font-extrabold text-amber-600" id="modalTolerateCount">0</div>
+            <div class="text-[11px] font-bold text-amber-800">😐 Tolerate</div>
+          </div>
+          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-center">
+            <div class="text-xl font-extrabold text-rose-600" id="modalDislikeCount">0</div>
+            <div class="text-[11px] font-bold text-rose-800">🙅‍♀️ Don't Like</div>
+          </div>
+        </div>
+
+        <!-- Text Summary -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="summaryOutput" class="text-xs font-bold text-slate-700">Ready-to-Send Summary</label>
+            <span class="text-[11px] text-slate-400" id="modalUnratedNote"></span>
+          </div>
+          <textarea
+            id="summaryOutput"
+            readonly
+            rows="12"
+            class="w-full p-3 text-xs font-mono bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none"
+          ></textarea>
+        </div>
+
+        <!-- Import / Backup -->
+        <details class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <summary class="text-xs font-semibold text-slate-700 cursor-pointer">Import / Restore Saved JSON</summary>
+          <div class="mt-2.5 space-y-2">
+            <textarea id="importJsonInput" rows="3" placeholder="Paste previously exported JSON here to reload ratings..." class="w-full p-2 text-xs font-mono bg-white border border-slate-200 rounded-lg"></textarea>
+            <button id="btnImportJson" type="button" class="px-3 py-1.5 text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white rounded-lg transition">
+              Load Ratings
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+        <button id="btnDownloadJson" type="button" class="px-3.5 py-2 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl transition">
+          Download JSON
+        </button>
+        <button id="btnDownloadTxt" type="button" class="px-3.5 py-2 text-xs font-semibold bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl transition">
+          Download .TXT
+        </button>
+        <button id="btnCopySummary" type="button" class="px-4 py-2 text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition">
+          📋 Copy for WhatsApp / Chat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reset Confirmation Modal (No browser confirm()) -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm p-5 border border-slate-200">
+      <h3 class="text-base font-extrabold text-slate-900">Clear all ratings?</h3>
+      <p class="text-xs text-slate-600 mt-1.5">This will erase all your selected food preferences, name, and notes on this device.</p>
+      <div class="mt-4 flex items-center justify-end gap-2">
+        <button id="btnCancelReset" type="button" class="px-3.5 py-2 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl">
+          Cancel
+        </button>
+        <button id="btnConfirmReset" type="button" class="px-3.5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl">
+          Yes, Clear All
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden-toast fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">
+    Copied to clipboard!
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      // 100% Strictly Halal Comprehensive World Food Database (370+ items across 14 categories)
+      const FOOD_CATEGORIES = [
+        {
+          id: "red-meat",
+          name: "Red Meat (Halal)",
+          icon: "🥩",
+          bg: "bg-rose-50",
+          accent: "text-rose-700",
+          items: [
+            { id: "rm_beef_steak", name: "Beef (Steak / Cuts)", icon: "🥩", sub: "Cow meat" },
+            { id: "rm_ground_beef", name: "Ground Beef (Minced)", icon: "🍖", badge: "🐄", sub: "Keema / meatballs" },
+            { id: "rm_beef_ribs", name: "Beef Ribs", icon: "🍖", sub: "Short or back ribs" },
+            { id: "rm_beef_brisket", name: "Beef Brisket / Roast", icon: "🥩", badge: "🔥", sub: "Slow-cooked beef" },
+            { id: "rm_beef_liver", name: "Beef Liver (Kebda)", icon: "🥩", badge: "✨", sub: "Organ meat" },
+            { id: "rm_beef_tongue", name: "Beef Tongue", icon: "🥩", badge: "🍲", sub: "Slow-cooked" },
+            { id: "rm_veal", name: "Veal (Young Beef)", icon: "🥩", badge: "🐮", sub: "Tender beef" },
+            { id: "rm_lamb_chops", name: "Lamb (Chops / Roast)", icon: "🍖", badge: "🐑", sub: "Young sheep" },
+            { id: "rm_ground_lamb", name: "Ground Lamb", icon: "🥩", badge: "🐑", sub: "Minced lamb" },
+            { id: "rm_lamb_shank", name: "Lamb Shank / Shoulder", icon: "🍗", badge: "🐑", sub: "Braised / roasted" },
+            { id: "rm_mutton", name: "Mutton (Sheep Meat)", icon: "🍖", badge: "🐏", sub: "Mature sheep" },
+            { id: "rm_goat", name: "Goat Meat (Chevon)", icon: "🥩", badge: "🐐", sub: "Curry / grilled" },
+            { id: "rm_camel", name: "Camel Meat", icon: "🥩", badge: "🐪", sub: "Traditional / stewed" },
+            { id: "rm_venison", name: "Venison (Deer Meat)", icon: "🥩", badge: "🦌", sub: "Lean game meat" },
+            { id: "rm_bison", name: "Bison / Buffalo Meat", icon: "🥩", badge: "🦬", sub: "Lean red meat" },
+            { id: "rm_rabbit", name: "Rabbit Meat", icon: "🍖", badge: "🐇", sub: "Stewed / roasted" },
+            { id: "rm_merguez", name: "Halal Beef / Lamb Sausage (Merguez)", icon: "🌭", badge: "🌶️", sub: "Spiced sausage" },
+            { id: "rm_beef_hotdog", name: "Halal Beef Franks / Hot Dogs", icon: "🌭", sub: "100% beef" },
+            { id: "rm_halal_salami", name: "Halal Beef Salami / Mortadella", icon: "🥪", badge: "🥩", sub: "Cold cuts / cachir" },
+            { id: "rm_pastrami", name: "Smoked Beef / Pastrami", icon: "🥩", badge: "💨", sub: "Cured halal beef" },
+            { id: "rm_basturma", name: "Dried Beef (Basturma / Biltong / Jerky)", icon: "🥩", badge: "🧂", sub: "Air-dried halal beef" },
+            { id: "rm_tripe", name: "Tripe / Bone Marrow (Douwara)", icon: "🍲", badge: "🦴", sub: "Traditional organ stew" }
+          ]
+        },
+        {
+          id: "poultry",
+          name: "Poultry & Eggs",
+          icon: "🍗",
+          bg: "bg-orange-50",
+          accent: "text-orange-700",
+          items: [
+            { id: "pl_chicken_breast", name: "Chicken Breast", icon: "🍗", badge: "🐔", sub: "Lean white meat" },
+            { id: "pl_chicken_thigh", name: "Chicken Thighs & Drumsticks", icon: "🍗", sub: "Juicy dark meat" },
+            { id: "pl_chicken_wings", name: "Chicken Wings", icon: "🍗", badge: "🔥", sub: "Grilled / baked / fried" },
+            { id: "pl_whole_chicken", name: "Whole Roast Chicken", icon: "🍗", badge: "🍽️", sub: "Rotisserie / baked" },
+            { id: "pl_ground_chicken", name: "Ground Chicken", icon: "🍖", badge: "🐔", sub: "Minced chicken" },
+            { id: "pl_chicken_liver", name: "Chicken Liver & Gizzards", icon: "🍲", badge: "🐔", sub: "Poultry offal" },
+            { id: "pl_chicken_sausage", name: "Halal Chicken Sausage", icon: "🌭", badge: "🐔", sub: "Poultry sausage" },
+            { id: "pl_turkey_breast", name: "Turkey Breast / Roast", icon: "🦃", sub: "Lean poultry" },
+            { id: "pl_ground_turkey", name: "Ground Turkey", icon: "🍖", badge: "🦃", sub: "Minced turkey" },
+            { id: "pl_smoked_turkey", name: "Smoked Turkey Slices", icon: "🥪", badge: "🦃", sub: "Halal deli slices" },
+            { id: "pl_duck", name: "Duck Meat", icon: "🦆", sub: "Rich poultry" },
+            { id: "pl_goose", name: "Goose Meat", icon: "🦢", sub: "Roasted poultry" },
+            { id: "pl_quail", name: "Quail", icon: "🐦", sub: "Small game bird" },
+            { id: "pl_pigeon", name: "Pigeon (Stuffed / Roasted)", icon: "🕊️", sub: "Traditional dish" },
+            { id: "pl_chicken_eggs", name: "Chicken Eggs", icon: "🥚", sub: "Boiled / fried / omelet" },
+            { id: "pl_quail_eggs", name: "Quail Eggs", icon: "🥚", badge: "✨", sub: "Small speckled eggs" }
+          ]
+        },
+        {
+          id: "seafood",
+          name: "Fish & Seafood",
+          icon: "🐟",
+          bg: "bg-sky-50",
+          accent: "text-sky-700",
+          items: [
+            { id: "sf_salmon", name: "Salmon", icon: "🍣", badge: "🐟", sub: "Fresh or smoked" },
+            { id: "sf_tuna", name: "Tuna (Fresh or Canned)", icon: "🐟", badge: "🥫", sub: "Steak or flaked" },
+            { id: "sf_sardines", name: "Sardines", icon: "🐟", badge: "🌊", sub: "Grilled or canned" },
+            { id: "sf_mackerel", name: "Mackerel", icon: "🐟", sub: "Oily rich fish" },
+            { id: "sf_anchovies", name: "Anchovies", icon: "🐟", badge: "🧂", sub: "Small salty fish" },
+            { id: "sf_seabass", name: "Sea Bass (Loup de Mer)", icon: "🐟", badge: "✨", sub: "Mild white fish" },
+            { id: "sf_seabream", name: "Sea Bream (Dorade)", icon: "🐟", badge: "🍋", sub: "Mediterranean fish" },
+            { id: "sf_cod", name: "Cod", icon: "🐟", sub: "Flaky white fish" },
+            { id: "sf_haddock", name: "Haddock", icon: "🐟", sub: "Mild white fish" },
+            { id: "sf_tilapia", name: "Tilapia", icon: "🐟", sub: "Mild freshwater fish" },
+            { id: "sf_trout", name: "Trout", icon: "🐟", sub: "Freshwater fish" },
+            { id: "sf_halibut", name: "Halibut", icon: "🐟", sub: "Firm white fish" },
+            { id: "sf_swordfish", name: "Swordfish", icon: "🗡️", badge: "🐟", sub: "Meaty fish steak" },
+            { id: "sf_red_snapper", name: "Red Snapper", icon: "🐠", sub: "Sweet flaky fish" },
+            { id: "sf_grouper", name: "Grouper (Mérou)", icon: "🐟", sub: "Firm white fish" },
+            { id: "sf_catfish", name: "Catfish", icon: "🐟", sub: "Freshwater fish" },
+            { id: "sf_sole", name: "Sole / Flounder", icon: "🐟", sub: "Delicate flatfish" },
+            { id: "sf_mahi_mahi", name: "Mahi-Mahi", icon: "🐠", sub: "Tropical firm fish" },
+            { id: "sf_herring", name: "Herring", icon: "🐟", sub: "Smoked or pickled" },
+            { id: "sf_carp", name: "Carp", icon: "🐟", sub: "Freshwater fish" },
+            { id: "sf_mullet", name: "Red Mullet (Rouget)", icon: "🐠", badge: "🌊", sub: "Mediterranean fish" },
+            { id: "sf_shrimp", name: "Shrimp / Prawns", icon: "🦐", sub: "Grilled / sautéed" },
+            { id: "sf_calamari", name: "Calamari / Squid", icon: "🦑", sub: "Rings or stuffed" },
+            { id: "sf_octopus", name: "Octopus", icon: "🐙", sub: "Grilled or salad" },
+            { id: "sf_crab", name: "Crab", icon: "🦀", sub: "Shellfish" },
+            { id: "sf_lobster", name: "Lobster", icon: "🦞", sub: "Shellfish" },
+            { id: "sf_mussels", name: "Mussels", icon: "🦪", badge: "🌊", sub: "Steamed shellfish" },
+            { id: "sf_clams", name: "Clams / Oysters", icon: "🦪", sub: "Shellfish" }
+          ]
+        },
+        {
+          id: "vegetables",
+          name: "Vegetables",
+          icon: "🥦",
+          bg: "bg-emerald-50",
+          accent: "text-emerald-700",
+          items: [
+            { id: "vg_tomato", name: "Tomato", icon: "🍅", sub: "Fresh / cooked" },
+            { id: "vg_potato", name: "Potato", icon: "🥔", sub: "Boiled / mashed / fried" },
+            { id: "vg_sweet_potato", name: "Sweet Potato", icon: "🍠", sub: "Roasted / baked" },
+            { id: "vg_onion", name: "Onion (White / Yellow)", icon: "🧅", sub: "Raw or cooked" },
+            { id: "vg_red_onion", name: "Red Onion", icon: "🧅", badge: "🟣", sub: "Salads / grilled" },
+            { id: "vg_garlic", name: "Garlic", icon: "🧄", sub: "Fresh or roasted" },
+            { id: "vg_carrot", name: "Carrot", icon: "🥕", sub: "Raw or cooked" },
+            { id: "vg_cucumber", name: "Cucumber", icon: "🥒", sub: "Fresh crisp veggie" },
+            { id: "vg_bell_pepper", name: "Bell Pepper (Red / Yellow / Green)", icon: "🫑", sub: "Sweet peppers" },
+            { id: "vg_chili", name: "Chili Pepper / Jalapeño", icon: "🌶️", sub: "Spicy peppers" },
+            { id: "vg_broccoli", name: "Broccoli", icon: "🥦", sub: "Steamed / roasted" },
+            { id: "vg_cauliflower", name: "Cauliflower", icon: "🥦", badge: "⚪", sub: "Roasted / mashed" },
+            { id: "vg_cabbage", name: "Green / White Cabbage", icon: "🥬", sub: "Slaw / stuffed / soup" },
+            { id: "vg_red_cabbage", name: "Red / Purple Cabbage", icon: "🥬", badge: "🟣", sub: "Salads / braised" },
+            { id: "vg_brussels", name: "Brussels Sprouts", icon: "🥬", badge: "🟢", sub: "Roasted sprouts" },
+            { id: "vg_spinach", name: "Spinach", icon: "🥬", sub: "Fresh or cooked" },
+            { id: "vg_lettuce", name: "Lettuce (Romaine / Iceberg)", icon: "🥗", sub: "Salad greens" },
+            { id: "vg_arugula", name: "Arugula / Rocket", icon: "🌿", sub: "Peppery salad green" },
+            { id: "vg_kale", name: "Kale", icon: "🥬", badge: "💪", sub: "Leafy green" },
+            { id: "vg_swiss_chard", name: "Swiss Chard (Salk)", icon: "🥬", badge: "🌿", sub: "Cooked greens" },
+            { id: "vg_zucchini", name: "Zucchini / Courgette", icon: "🥒", badge: "🟢", sub: "Grilled / stewed" },
+            { id: "vg_eggplant", name: "Eggplant / Aubergine", icon: "🍆", sub: "Grilled / baba ghanoush" },
+            { id: "vg_pumpkin", name: "Pumpkin (Kabouya)", icon: "🎃", sub: "Soup / couscous / roasted" },
+            { id: "vg_squash", name: "Butternut Squash", icon: "🎃", badge: "🟠", sub: "Sweet winter squash" },
+            { id: "vg_green_beans", name: "Green Beans (Haricots Verts)", icon: "🫛", sub: "Sautéed / steamed" },
+            { id: "vg_peas", name: "Green Peas", icon: "🫛", badge: "🟢", sub: "Sweet peas" },
+            { id: "vg_snap_peas", name: "Sugar Snap / Snow Peas", icon: "🫛", sub: "Crisp edible pods" },
+            { id: "vg_okra", name: "Okra (Bamia / Gnaouia)", icon: "🌶️", badge: "🟢", sub: "Stewed / roasted" },
+            { id: "vg_artichoke", name: "Artichoke (Qarnoun)", icon: "🥬", badge: "💚", sub: "Stuffed / hearts" },
+            { id: "vg_asparagus", name: "Asparagus", icon: "🌿", badge: "🟢", sub: "Grilled / steamed" },
+            { id: "vg_celery", name: "Celery", icon: "🥬", badge: "🌿", sub: "Soups / raw sticks" },
+            { id: "vg_leek", name: "Leek", icon: "🧅", badge: "🌿", sub: "Soups / sautéed" },
+            { id: "vg_scallions", name: "Green Onion / Scallions", icon: "🌱", sub: "Garnish / stir-fry" },
+            { id: "vg_radish", name: "Radish", icon: "🫜", badge: "🔴", sub: "Crisp peppery root" },
+            { id: "vg_turnip", name: "Turnip (Left)", icon: "🫜", badge: "⚪", sub: "Stews / couscous" },
+            { id: "vg_beetroot", name: "Beetroot (Betterave)", icon: "🫜", badge: "🟣", sub: "Salads / roasted" },
+            { id: "vg_corn", name: "Sweet Corn", icon: "🌽", sub: "On the cob or kernels" },
+            { id: "vg_mushrooms", name: "Mushrooms", icon: "🍄", sub: "Button / portobello / shiitake" },
+            { id: "vg_fennel", name: "Fennel (Besbas)", icon: "🌿", badge: "⚪", sub: "Crisp licorice-like bulb" },
+            { id: "vg_parsnip", name: "Parsnip", icon: "🥕", badge: "⚪", sub: "Sweet white root" },
+            { id: "vg_yam", name: "Yam", icon: "🍠", sub: "Starchy root" },
+            { id: "vg_cassava", name: "Cassava / Yuca", icon: "🥔", badge: "🌴", sub: "Tropical root" },
+            { id: "vg_taro", name: "Taro Root", icon: "🥔", badge: "🟣", sub: "Creamy root veggie" },
+            { id: "vg_bok_choy", name: "Bok Choy", icon: "🥬", badge: "🥢", sub: "Asian leafy green" },
+            { id: "vg_bamboo", name: "Bamboo Shoots", icon: "🎋", sub: "Stir-fries / curries" },
+            { id: "vg_watercress", name: "Watercress", icon: "🌿", sub: "Fresh salad green" },
+            { id: "vg_endive", name: "Endive / Chicory", icon: "🥬", sub: "Slightly bitter leaves" },
+            { id: "vg_olives", name: "Olives (Green & Black)", icon: "🫒", sub: "Marinated / tajines" }
+          ]
+        },
+        {
+          id: "fruits",
+          name: "Fruits",
+          icon: "🍓",
+          bg: "bg-pink-50",
+          accent: "text-pink-700",
+          items: [
+            { id: "fr_apple", name: "Apple (Red / Green)", icon: "🍎", sub: "Crisp classic fruit" },
+            { id: "fr_banana", name: "Banana", icon: "🍌", sub: "Sweet everyday fruit" },
+            { id: "fr_orange", name: "Orange", icon: "🍊", sub: "Sweet citrus" },
+            { id: "fr_mandarin", name: "Mandarin / Tangerine / Clementine", icon: "🍊", badge: "✨", sub: "Easy-peel citrus" },
+            { id: "fr_lemon", name: "Lemon", icon: "🍋", sub: "Sour citrus" },
+            { id: "fr_lime", name: "Lime", icon: "🍋‍🟩", sub: "Zesty green citrus" },
+            { id: "fr_grapefruit", name: "Grapefruit", icon: "🍊", badge: "🩷", sub: "Tart pink citrus" },
+            { id: "fr_strawberry", name: "Strawberry", icon: "🍓", sub: "Sweet red berry" },
+            { id: "fr_blueberry", name: "Blueberry", icon: "🫐", sub: "Antioxidant berry" },
+            { id: "fr_raspberry", name: "Raspberry", icon: "🍓", badge: "🩷", sub: "Tart-sweet berry" },
+            { id: "fr_blackberry", name: "Blackberry", icon: "🫐", badge: "⚫", sub: "Dark juicy berry" },
+            { id: "fr_cranberry", name: "Cranberry", icon: "🍒", badge: "🔴", sub: "Tart red berry" },
+            { id: "fr_grapes", name: "Grapes (Red / Green / Black)", icon: "🍇", sub: "Fresh juicy clusters" },
+            { id: "fr_watermelon", name: "Watermelon", icon: "🍉", sub: "Refreshing summer melon" },
+            { id: "fr_cantaloupe", name: "Cantaloupe / Orange Melon", icon: "🍈", badge: "🟠", sub: "Sweet melon" },
+            { id: "fr_honeydew", name: "Honeydew / Green Melon", icon: "🍈", sub: "Mild sweet melon" },
+            { id: "fr_peach", name: "Peach", icon: "🍑", sub: "Fuzzy stone fruit" },
+            { id: "fr_nectarine", name: "Nectarine", icon: "🍑", badge: "✨", sub: "Smooth stone fruit" },
+            { id: "fr_plum", name: "Plum", icon: "🍑", badge: "🟣", sub: "Juicy purple/red fruit" },
+            { id: "fr_apricot", name: "Apricot", icon: "🍑", badge: "🟠", sub: "Fresh or dried" },
+            { id: "fr_cherry", name: "Cherry", icon: "🍒", sub: "Sweet or tart cherries" },
+            { id: "fr_pear", name: "Pear", icon: "🍐", sub: "Sweet juicy fruit" },
+            { id: "fr_mango", name: "Mango", icon: "🥭", sub: "Sweet tropical fruit" },
+            { id: "fr_pineapple", name: "Pineapple", icon: "🍍", sub: "Tangy tropical fruit" },
+            { id: "fr_papaya", name: "Papaya", icon: "🥭", badge: "🌴", sub: "Soft tropical fruit" },
+            { id: "fr_kiwi", name: "Kiwi", icon: "🥝", sub: "Tangy green fruit" },
+            { id: "fr_pomegranate", name: "Pomegranate (Romman)", icon: "🍎", badge: "💎", sub: "Ruby juicy seeds" },
+            { id: "fr_fig", name: "Fig (Karmous)", icon: "🍐", badge: "🟣", sub: "Fresh or dried figs" },
+            { id: "fr_dates", name: "Dates (Deglet Nour / Medjool)", icon: "🌴", badge: "🤎", sub: "Sweet caramel-like fruit" },
+            { id: "fr_coconut", name: "Coconut", icon: "🥥", sub: "Fresh meat or flakes" },
+            { id: "fr_avocado", name: "Avocado", icon: "🥑", sub: "Creamy fruit" },
+            { id: "fr_guava", name: "Guava", icon: "🍐", badge: "🩷", sub: "Fragrant tropical fruit" },
+            { id: "fr_passionfruit", name: "Passion Fruit", icon: "🫐", badge: "💛", sub: "Tangy aromatic pulp" },
+            { id: "fr_dragonfruit", name: "Dragon Fruit (Pitaya)", icon: "🌺", badge: "🩷", sub: "Mild exotic fruit" },
+            { id: "fr_lychee", name: "Lychee", icon: "🍒", badge: "⚪", sub: "Sweet floral Asian fruit" },
+            { id: "fr_persimmon", name: "Persimmon (Kaki)", icon: "🍊", badge: "🍯", sub: "Honey-sweet autumn fruit" },
+            { id: "fr_starfruit", name: "Starfruit (Carambola)", icon: "⭐", badge: "🍏", sub: "Crisp tangy fruit" },
+            { id: "fr_jackfruit", name: "Jackfruit", icon: "🍈", badge: "🌴", sub: "Large tropical fruit" },
+            { id: "fr_durian", name: "Durian", icon: "🍈", badge: "👑", sub: "Strong-scented tropical" },
+            { id: "fr_pomelo", name: "Pomelo", icon: "🍊", badge: "🟢", sub: "Large mild citrus" },
+            { id: "fr_quince", name: "Quince (Sfarjel)", icon: "🍐", badge: "💛", sub: "Aromatic cooked fruit" },
+            { id: "fr_loquat", name: "Loquat (Mchimcha)", icon: "🍑", badge: "💛", sub: "Sweet-tart spring fruit" },
+            { id: "fr_prickly_pear", name: "Prickly Pear (Karmous Nsara)", icon: "🌵", badge: "🟠", sub: "Sweet cactus fruit" },
+            { id: "fr_mulberry", name: "Mulberry (Tout)", icon: "🫐", badge: "🍇", sub: "Sweet tree berries" },
+            { id: "fr_gooseberry", name: "Gooseberry", icon: "🍏", badge: "✨", sub: "Tart green berry" },
+            { id: "fr_raisins", name: "Raisins / Dried Fruits", icon: "🍇", badge: "☀️", sub: "Zbib, prunes, cranberries" }
+          ]
+        },
+        {
+          id: "legumes",
+          name: "Legumes & Plant Proteins",
+          icon: "🫘",
+          bg: "bg-amber-50",
+          accent: "text-amber-800",
+          items: [
+            { id: "lg_chickpeas", name: "Chickpeas (Garbanzo / Hommos)", icon: "🫘", badge: "🟡", sub: "Soups / stews / roasted" },
+            { id: "lg_red_lentils", name: "Red Lentils", icon: "🫘", badge: "🟠", sub: "Lentil soup / dal" },
+            { id: "lg_green_lentils", name: "Green / Brown Lentils (Ades)", icon: "🫘", badge: "🟤", sub: "Hearty stews / mujadara" },
+            { id: "lg_black_lentils", name: "Black Beluga Lentils", icon: "🫘", badge: "⚫", sub: "Firm salads / bowls" },
+            { id: "lg_white_beans", name: "White Beans (Loubia)", icon: "🫘", badge: "⚪", sub: "Classic bean stew" },
+            { id: "lg_kidney_beans", name: "Red Kidney Beans", icon: "🫘", badge: "🔴", sub: "Chili / rajma / salads" },
+            { id: "lg_black_beans", name: "Black Beans", icon: "🫘", badge: "🖤", sub: "Latin bowls / tacos" },
+            { id: "lg_pinto_beans", name: "Pinto Beans", icon: "🫘", sub: "Refried or stewed" },
+            { id: "lg_fava_beans", name: "Fava / Broad Beans (Foul)", icon: "🫛", badge: "🤎", sub: "Foul medames / stews" },
+            { id: "lg_black_eyed_peas", name: "Black-Eyed Peas", icon: "🫘", badge: "👀", sub: "Stews / salads" },
+            { id: "lg_split_peas", name: "Split Peas (Green / Yellow)", icon: "🫛", badge: "🥣", sub: "Split pea soup / bessara" },
+            { id: "lg_edamame", name: "Edamame (Soybeans)", icon: "🫛", badge: "🇯🇵", sub: "Steamed salted pods" },
+            { id: "lg_lupini", name: "Lupini Beans (Termes)", icon: "🫘", badge: "💛", sub: "Brined snack beans" },
+            { id: "lg_mung_beans", name: "Mung Beans", icon: "🌱", badge: "🟢", sub: "Soups / sprouts" },
+            { id: "lg_tofu", name: "Tofu", icon: "🧊", badge: "🥢", sub: "Soybean curd" },
+            { id: "lg_tempeh", name: "Tempeh", icon: "🟫", badge: "🌱", sub: "Fermented soy cake" },
+            { id: "lg_falafel", name: "Falafel", icon: "🧆", sub: "Crispy chickpea patties" },
+            { id: "lg_hummus", name: "Hummus", icon: "🥣", badge: "🫓", sub: "Creamy chickpea dip" }
+          ]
+        },
+        {
+          id: "grains",
+          name: "Grains, Rice, Pasta & Breads",
+          icon: "🍞",
+          bg: "bg-yellow-50",
+          accent: "text-yellow-800",
+          items: [
+            { id: "gr_white_rice", name: "White Rice", icon: "🍚", sub: "Everyday steamed rice" },
+            { id: "gr_basmati", name: "Basmati Rice", icon: "🍚", badge: "✨", sub: "Fragrant long-grain" },
+            { id: "gr_jasmine", name: "Jasmine Rice", icon: "🍚", badge: "🌸", sub: "Soft aromatic rice" },
+            { id: "gr_brown_rice", name: "Brown Rice", icon: "🍚", badge: "🌾", sub: "Whole-grain rice" },
+            { id: "gr_wild_rice", name: "Wild / Black Rice", icon: "🍚", badge: "⚫", sub: "Nutty chewy grain" },
+            { id: "gr_couscous", name: "Couscous", icon: "🥣", badge: "🌾", sub: "Steamed semolina" },
+            { id: "gr_bulgur", name: "Bulgur Wheat", icon: "🌾", sub: "Tabbouleh / pilaf" },
+            { id: "gr_freekeh", name: "Freekeh (Frik)", icon: "🌾", badge: "🟢", sub: "Roasted green wheat" },
+            { id: "gr_quinoa", name: "Quinoa", icon: "🥣", badge: "✨", sub: "Protein-rich grain" },
+            { id: "gr_oats", name: "Oats / Oatmeal", icon: "🥣", sub: "Porridge / overnight oats" },
+            { id: "gr_barley", name: "Barley (Ch'ir / Tchicha)", icon: "🌾", sub: "Soups / bread" },
+            { id: "gr_millet", name: "Millet", icon: "🌾", sub: "Mild ancient grain" },
+            { id: "gr_buckwheat", name: "Buckwheat", icon: "🌾", badge: "🤎", sub: "Soba / porridge" },
+            { id: "gr_polenta", name: "Polenta / Cornmeal", icon: "🌽", badge: "🥣", sub: "Creamy or grilled" },
+            { id: "gr_baguette", name: "White Bread / Baguette", icon: "🥖", sub: "Crusty classic bread" },
+            { id: "gr_whole_wheat", name: "Whole Wheat / Brown Bread", icon: "🍞", sub: "Fiber-rich bread" },
+            { id: "gr_sourdough", name: "Sourdough Bread", icon: "🍞", badge: "✨", sub: "Tangy artisan loaf" },
+            { id: "gr_pita", name: "Pita / Arabic Flatbread", icon: "🫓", sub: "Pocket flatbread" },
+            { id: "gr_naan", name: "Naan / Paratha Bread", icon: "🫓", badge: "🔥", sub: "Soft tandoor flatbread" },
+            { id: "gr_tortilla", name: "Tortilla / Wrap", icon: "🌯", sub: "Flour or corn wrap" },
+            { id: "gr_kesra", name: "Semolina Bread (Kesra / Matlouh)", icon: "🫓", badge: "🌾", sub: "Traditional Maghrebi bread" },
+            { id: "gr_croissant", name: "Croissant", icon: "🥐", sub: "Buttery flaky pastry" },
+            { id: "gr_brioche", name: "Brioche / Sweet Bread", icon: "🍞", badge: "🧈", sub: "Soft rich bread" },
+            { id: "gr_bagel", name: "Bagel", icon: "🥯", sub: "Chewy ring bread" },
+            { id: "gr_spaghetti", name: "Spaghetti", icon: "🍝", sub: "Long Italian pasta" },
+            { id: "gr_penne", name: "Penne / Macaroni / Fusilli", icon: "🍝", badge: "🧀", sub: "Short pasta shapes" },
+            { id: "gr_lasagna_sheets", name: "Lasagna / Cannelloni Pasta", icon: "🍝", badge: "🔥", sub: "Baked pasta layers" },
+            { id: "gr_rice_noodles", name: "Rice Noodles", icon: "🍜", sub: "Pho / Pad Thai noodles" },
+            { id: "gr_ramen_noodles", name: "Ramen / Egg Noodles", icon: "🍜", badge: "🥚", sub: "Stir-fry or soup noodles" },
+            { id: "gr_udon", name: "Udon Noodles", icon: "🍜", badge: "🇯🇵", sub: "Thick chewy noodles" },
+            { id: "gr_vermicelli", name: "Vermicelli (Rechta / Seffa)", icon: "🍜", badge: "✨", sub: "Fine noodles" },
+            { id: "gr_gnocchi", name: "Gnocchi", icon: "🥔", badge: "🇮🇹", sub: "Soft potato dumplings" }
+          ]
+        },
+        {
+          id: "dairy",
+          name: "Dairy & Alternatives",
+          icon: "🧀",
+          bg: "bg-indigo-50",
+          accent: "text-indigo-700",
+          items: [
+            { id: "dr_milk", name: "Cow's Milk (Whole / Skim)", icon: "🥛", sub: "Fresh or UHT milk" },
+            { id: "dr_yogurt", name: "Yogurt (Plain / Greek)", icon: "🥣", badge: "🥛", sub: "Creamy cultured dairy" },
+            { id: "dr_laban", name: "Laban / Raib / Buttermilk", icon: "🥛", badge: "✨", sub: "Fermented drinkable milk" },
+            { id: "dr_kefir", name: "Kefir", icon: "🥛", badge: "🫧", sub: "Probiotic milk drink" },
+            { id: "dr_butter", name: "Butter", icon: "🧈", sub: "Salted or unsalted" },
+            { id: "dr_ghee", name: "Ghee / Smen (Clarified Butter)", icon: "🧈", badge: "✨", sub: "Rich cooking butter" },
+            { id: "dr_heavy_cream", name: "Heavy Cream / Crème Fraîche", icon: "🥛", badge: "🍦", sub: "Sauces & desserts" },
+            { id: "dr_sour_cream", name: "Sour Cream", icon: "🥣", badge: "⚪", sub: "Tangy topping" },
+            { id: "dr_cream_cheese", name: "Cream Cheese / Labneh", icon: "🧀", badge: "⚪", sub: "Spreadable soft cheese" },
+            { id: "dr_cheddar", name: "Cheddar Cheese", icon: "🧀", sub: "Sharp or mild yellow cheese" },
+            { id: "dr_mozzarella", name: "Mozzarella", icon: "🧀", badge: "🍕", sub: "Fresh or melted" },
+            { id: "dr_parmesan", name: "Parmesan / Grana Cheese", icon: "🧀", badge: "🇮🇹", sub: "Aged grated cheese" },
+            { id: "dr_feta", name: "Feta Cheese", icon: "🧀", badge: "🥗", sub: "Salty crumbly cheese" },
+            { id: "dr_halloumi", name: "Halloumi Cheese", icon: "🧀", badge: "🔥", sub: "Grilling cheese" },
+            { id: "dr_gouda", name: "Gouda / Edam", icon: "🧀", badge: "🇳🇱", sub: "Mild creamy Dutch cheese" },
+            { id: "dr_brie", name: "Brie / Camembert", icon: "🧀", badge: "🇫🇷", sub: "Soft ripened cheese" },
+            { id: "dr_swiss", name: "Swiss / Emmental / Gruyère", icon: "🧀", sub: "Nutty meltable cheese" },
+            { id: "dr_ricotta", name: "Ricotta Cheese", icon: "🥣", badge: "🧀", sub: "Light creamy cheese" },
+            { id: "dr_cottage", name: "Cottage Cheese", icon: "🥣", badge: "💪", sub: "High-protein curds" },
+            { id: "dr_goat_cheese", name: "Goat Cheese (Chèvre)", icon: "🧀", badge: "🐐", sub: "Tangy soft cheese" },
+            { id: "dr_almond_milk", name: "Almond Milk", icon: "🥛", badge: "🌰", sub: "Dairy-free milk" },
+            { id: "dr_oat_soy_milk", name: "Oat / Soy / Coconut Milk", icon: "🥛", badge: "🌱", sub: "Plant-based milks" }
+          ]
+        },
+        {
+          id: "nuts-seeds",
+          name: "Nuts & Seeds",
+          icon: "🥜",
+          bg: "bg-stone-100",
+          accent: "text-stone-700",
+          items: [
+            { id: "ns_almonds", name: "Almonds", icon: "🌰", badge: "✨", sub: "Raw or roasted" },
+            { id: "ns_walnuts", name: "Walnuts", icon: "🌰", badge: "🧠", sub: "Rich earthy nut" },
+            { id: "ns_pistachios", name: "Pistachios", icon: "🥜", badge: "🟢", sub: "Salted or desserts" },
+            { id: "ns_cashews", name: "Cashews", icon: "🥜", badge: "💛", sub: "Creamy sweet nut" },
+            { id: "ns_peanuts", name: "Peanuts", icon: "🥜", sub: "Roasted / salted" },
+            { id: "ns_hazelnuts", name: "Hazelnuts", icon: "🌰", sub: "Chocolate & baking nut" },
+            { id: "ns_pecans", name: "Pecans", icon: "🌰", badge: "🥧", sub: "Buttery sweet nut" },
+            { id: "ns_macadamia", name: "Macadamia Nuts", icon: "🥜", badge: "⚪", sub: "Rich buttery nut" },
+            { id: "ns_brazil", name: "Brazil Nuts", icon: "🌰", badge: "🇧🇷", sub: "Large creamy nut" },
+            { id: "ns_pine_nuts", name: "Pine Nuts", icon: "🌰", badge: "🌲", sub: "Pesto & Middle Eastern dishes" },
+            { id: "ns_chestnuts", name: "Chestnuts", icon: "🌰", badge: "🔥", sub: "Roasted winter nut" },
+            { id: "ns_sesame", name: "Sesame Seeds (Jeljlane)", icon: "🌱", badge: "⚪", sub: "Baking & toppings" },
+            { id: "ns_chia", name: "Chia Seeds", icon: "🌱", badge: "⚫", sub: "Puddings & smoothies" },
+            { id: "ns_flax", name: "Flaxseeds", icon: "🌾", badge: "🤎", sub: "Omega-3 seeds" },
+            { id: "ns_sunflower", name: "Sunflower Seeds (Zerri'a)", icon: "🌻", sub: "Roasted snack seeds" },
+            { id: "ns_pumpkin_seeds", name: "Pumpkin Seeds (Pepitas)", icon: "🎃", badge: "🟢", sub: "Crunchy green seeds" },
+            { id: "ns_poppy", name: "Poppy Seeds", icon: "🌺", badge: "⚫", sub: "Pastries & breads" },
+            { id: "ns_hemp", name: "Hemp Seeds", icon: "🌱", sub: "Nutty protein seeds" },
+            { id: "ns_peanut_butter", name: "Peanut Butter", icon: "🥜", badge: "🥄", sub: "Smooth or crunchy" },
+            { id: "ns_tahini", name: "Tahini / Almond Butter", icon: "🥣", badge: "🌰", sub: "Sesame or nut paste" }
+          ]
+        },
+        {
+          id: "herbs-spices",
+          name: "Herbs, Spices & Aromatics",
+          icon: "🌿",
+          bg: "bg-lime-50",
+          accent: "text-lime-800",
+          items: [
+            { id: "hs_parsley", name: "Parsley (Maadnous)", icon: "🌿", sub: "Fresh culinary herb" },
+            { id: "hs_cilantro", name: "Cilantro / Coriander (Qosbor)", icon: "🌿", badge: "✨", sub: "Fresh aromatic herb" },
+            { id: "hs_mint", name: "Mint (Na'na')", icon: "🍃", sub: "Tea, salads & sauces" },
+            { id: "hs_basil", name: "Basil", icon: "🌿", badge: "🇮🇹", sub: "Sweet Italian herb" },
+            { id: "hs_thyme", name: "Thyme (Zaatar)", icon: "🌿", sub: "Earthy herb" },
+            { id: "hs_rosemary", name: "Rosemary (Iklil)", icon: "🌿", badge: "🌲", sub: "Fragrant woody herb" },
+            { id: "hs_oregano", name: "Oregano", icon: "🌿", badge: "🍕", sub: "Mediterranean herb" },
+            { id: "hs_dill", name: "Dill", icon: "🌿", badge: "🐟", sub: "Feathery fresh herb" },
+            { id: "hs_sage", name: "Sage", icon: "🍃", sub: "Savory aromatic leaf" },
+            { id: "hs_tarragon", name: "Tarragon", icon: "🌿", sub: "Subtle anise-like herb" },
+            { id: "hs_chives", name: "Chives", icon: "🌱", sub: "Mild oniony herb" },
+            { id: "hs_bay_leaf", name: "Bay Leaves (Rand)", icon: "🍃", badge: "🍲", sub: "Soups & stews" },
+            { id: "hs_ginger", name: "Ginger", icon: "🫚", sub: "Fresh or powdered root" },
+            { id: "hs_turmeric", name: "Turmeric (Korkom)", icon: "✨", badge: "🟡", sub: "Golden warm spice" },
+            { id: "hs_cumin", name: "Cumin (Kamoun)", icon: "🧂", badge: "🤎", sub: "Earthy warm spice" },
+            { id: "hs_paprika", name: "Paprika (Sweet / Smoked)", icon: "🌶️", badge: "🔴", sub: "Mild red pepper spice" },
+            { id: "hs_cinnamon", name: "Cinnamon (Qarfa)", icon: "🪵", sub: "Sweet & savory spice" },
+            { id: "hs_black_pepper", name: "Black Pepper", icon: "🧂", badge: "⚫", sub: "Everyday spice" },
+            { id: "hs_cardamom", name: "Cardamom (Hel)", icon: "🌱", badge: "💚", sub: "Aromatic coffee & curry spice" },
+            { id: "hs_cloves", name: "Cloves", icon: "🪵", badge: "✨", sub: "Strong warm spice" },
+            { id: "hs_nutmeg", name: "Nutmeg", icon: "🌰", badge: "✨", sub: "Warm baking & sauce spice" },
+            { id: "hs_saffron", name: "Saffron", icon: "🌺", badge: "🟡", sub: "Luxury floral spice" },
+            { id: "hs_sumac", name: "Sumac", icon: "🧂", badge: "🟣", sub: "Tangy lemony spice" },
+            { id: "hs_zaatar", name: "Za'atar Blend", icon: "🌿", badge: "🫓", sub: "Thyme, sesame & sumac" },
+            { id: "hs_curry", name: "Curry Powder / Garam Masala", icon: "🍛", badge: "✨", sub: "Warm Indian spice blends" },
+            { id: "hs_ras_el_hanout", name: "Ras el Hanout", icon: "🍲", badge: "✨", sub: "North African spice blend" }
+          ]
+        },
+        {
+          id: "oils-condiments",
+          name: "Oils, Condiments & Sauces",
+          icon: "🫒",
+          bg: "bg-teal-50",
+          accent: "text-teal-700",
+          items: [
+            { id: "oc_olive_oil", name: "Extra Virgin Olive Oil", icon: "🫒", badge: "💧", sub: "Salads & cooking" },
+            { id: "oc_veg_oil", name: "Sunflower / Vegetable Oil", icon: "🌻", badge: "💧", sub: "Neutral cooking oil" },
+            { id: "oc_coconut_oil", name: "Coconut Oil", icon: "🥥", badge: "💧", sub: "Baking & stir-fries" },
+            { id: "oc_sesame_oil", name: "Toasted Sesame Oil", icon: "🌰", badge: "🥢", sub: "Asian flavor oil" },
+            { id: "oc_tomato_sauce", name: "Tomato Sauce / Marinara", icon: "🍅", badge: "🥫", sub: "Pasta & pizza base" },
+            { id: "oc_ketchup", name: "Ketchup", icon: "🍅", badge: "🍟", sub: "Sweet tomato condiment" },
+            { id: "oc_mayo", name: "Mayonnaise", icon: "🥪", badge: "⚪", sub: "Creamy condiment" },
+            { id: "oc_mustard", name: "Mustard (Yellow / Dijon)", icon: "🌭", badge: "🟡", sub: "Tangy seed condiment" },
+            { id: "oc_harissa", name: "Harissa", icon: "🌶️", badge: "🔥", sub: "North African chili paste" },
+            { id: "oc_hot_sauce", name: "Hot Sauce / Sriracha", icon: "🌶️", badge: "💥", sub: "Spicy table sauce" },
+            { id: "oc_soy_sauce", name: "Halal Soy Sauce", icon: "🥢", badge: "🖤", sub: "Alcohol-free soy sauce" },
+            { id: "oc_teriyaki", name: "Halal Teriyaki Sauce", icon: "🥢", badge: "🍯", sub: "Sweet savory glaze" },
+            { id: "oc_vinegar", name: "Vinegar (Apple Cider / White)", icon: "🍾", badge: "🍎", sub: "Dressings & marinades" },
+            { id: "oc_balsamic", name: "Balsamic Glaze (Halal)", icon: "🥗", badge: "🖤", sub: "Sweet-tangy dressing" },
+            { id: "oc_pesto", name: "Basil Pesto", icon: "🌿", badge: "🇮🇹", sub: "Herb, garlic & pine nut sauce" },
+            { id: "oc_bbq", name: "Halal BBQ Sauce", icon: "🍖", badge: "🔥", sub: "Smoky sweet grill sauce" },
+            { id: "oc_garlic_sauce", name: "Garlic Sauce (Toum / Ranch)", icon: "🧄", badge: "⚪", sub: "Creamy dipping sauce" },
+            { id: "oc_guacamole", name: "Guacamole", icon: "🥑", badge: "🇲🇽", sub: "Mashed avocado dip" },
+            { id: "oc_salsa", name: "Tomato Salsa / Pico de Gallo", icon: "🍅", badge: "🌶️", sub: "Fresh spicy dip" },
+            { id: "oc_pickles", name: "Pickles (Cucumbers / Turnips)", icon: "🥒", badge: "🫙", sub: "Brined crunchy pickles" },
+            { id: "oc_honey", name: "Honey", icon: "🍯", sub: "Natural sweetener" },
+            { id: "oc_maple", name: "Maple Syrup / Date Syrup", icon: "🍁", badge: "🍯", sub: "Pancake & dessert syrup" }
+          ]
+        },
+        {
+          id: "world-dishes",
+          name: "World Dishes & Street Food (Halal)",
+          icon: "🍛",
+          bg: "bg-purple-50",
+          accent: "text-purple-700",
+          items: [
+            { id: "wd_couscous_dish", name: "Traditional Couscous", icon: "🍲", badge: "🌾", sub: "With meat & veggies" },
+            { id: "wd_tajine", name: "Tajine (Olive / Sweet / Veggie)", icon: "🍲", badge: "🫒", sub: "Slow-cooked Maghrebi stew" },
+            { id: "wd_chorba", name: "Chorba / Harira Soup", icon: "🥣", badge: "🍅", sub: "Spiced tomato soup" },
+            { id: "wd_shakshuka", name: "Shakshuka / Chakchouka", icon: "🍳", badge: "🌶️", sub: "Peppers, tomato & eggs" },
+            { id: "wd_biryani", name: "Biryani", icon: "🍛", badge: "🍚", sub: "Spiced layered rice dish" },
+            { id: "wd_butter_chicken", name: "Butter Chicken / Tikka Masala", icon: "🍛", badge: "🍗", sub: "Creamy Indian curry" },
+            { id: "wd_shawarma", name: "Shawarma (Chicken / Beef)", icon: "🌯", badge: "🔥", sub: "Spiced roasted wrap" },
+            { id: "wd_kebab", name: "Kebab / Kofta / Grilled Skewers", icon: "🍢", sub: "Charcoal-grilled halal meat" },
+            { id: "wd_mandi", name: "Mandi / Kabsa", icon: "🍚", badge: "🍖", sub: "Aromatic Arabian rice & meat" },
+            { id: "wd_fried_rice", name: "Asian Fried Rice (Halal)", icon: "🍚", badge: "🥢", sub: "Wok-tossed rice" },
+            { id: "wd_sushi", name: "Sushi & Maki (Halal)", icon: "🍣", sub: "Fish, avocado, cucumber rolls" },
+            { id: "wd_ramen", name: "Halal Ramen / Pho", icon: "🍜", sub: "Rich broth noodle soup" },
+            { id: "wd_pad_thai", name: "Pad Thai (Halal)", icon: "🍜", badge: "🥜", sub: "Sweet-tangy Thai noodles" },
+            { id: "wd_dumplings", name: "Dumplings / Gyoza / Mantı (Halal)", icon: "🥟", sub: "Steamed or pan-fried" },
+            { id: "wd_pizza", name: "Pizza (Halal)", icon: "🍕", sub: "Margherita, chicken, seafood, etc." },
+            { id: "wd_burger", name: "Burger (Halal Beef / Chicken)", icon: "🍔", sub: "Classic or smash burger" },
+            { id: "wd_tacos", name: "Tacos / Burritos / Quesadillas (Halal)", icon: "🌮", sub: "Mexican-style wraps" },
+            { id: "wd_bolognese", name: "Pasta Bolognese / Alfredo (Halal)", icon: "🍝", sub: "Rich meat or cream pasta" },
+            { id: "wd_paella", name: "Paella (Seafood / Chicken)", icon: "🥘", sub: "Saffron Spanish rice" },
+            { id: "wd_risotto", name: "Risotto (Mushroom / Seafood)", icon: "🍚", badge: "🇮🇹", sub: "Creamy Italian rice" },
+            { id: "wd_lasagna", name: "Halal Beef Lasagna", icon: "🥘", badge: "🧀", sub: "Baked layered pasta" },
+            { id: "wd_fish_chips", name: "Fish & Chips", icon: "🍟", badge: "🐟", sub: "Crispy battered fish & fries" },
+            { id: "wd_panini", name: "Grilled Cheese / Panini / Sandwich", icon: "🥪", sub: "Toasted filled sandwiches" },
+            { id: "wd_moussaka", name: "Moussaka", icon: "🍆", badge: "🥘", sub: "Baked eggplant & halal beef" },
+            { id: "wd_dolma", name: "Dolma / Stuffed Vine Leaves", icon: "🥬", badge: "🍚", sub: "Rice & herb stuffed veggies" },
+            { id: "wd_bourek", name: "Bourek / Samosa / Spring Rolls", icon: "🥟", badge: "🔥", sub: "Crispy savory pastries" }
+          ]
+        },
+        {
+          id: "sweets-snacks",
+          name: "Sweets, Snacks & Baked Goods",
+          icon: "🍰",
+          bg: "bg-fuchsia-50",
+          accent: "text-fuchsia-700",
+          items: [
+            { id: "sw_dark_choc", name: "Dark Chocolate", icon: "🍫", badge: "🖤", sub: "Rich cocoa chocolate" },
+            { id: "sw_milk_choc", name: "Milk Chocolate", icon: "🍫", sub: "Sweet creamy chocolate" },
+            { id: "sw_white_choc", name: "White Chocolate", icon: "🍫", badge: "⚪", sub: "Sweet vanilla cocoa butter" },
+            { id: "sw_baklava", name: "Baklava / Kunafa", icon: "🍯", badge: "🥜", sub: "Crispy nut & syrup pastry" },
+            { id: "sw_makrout", name: "Makrout / Qalb El Louz / Eastern Sweets", icon: "🥮", badge: "🍯", sub: "Semolina & date/almond sweets" },
+            { id: "sw_ice_cream", name: "Ice Cream", icon: "🍨", sub: "Creamy frozen dessert" },
+            { id: "sw_sorbet", name: "Gelato / Fruit Sorbet", icon: "🍧", sub: "Fruity frozen treat" },
+            { id: "sw_cheesecake", name: "Cheesecake", icon: "🍰", badge: "🍓", sub: "Creamy baked or chilled cake" },
+            { id: "sw_choc_cake", name: "Chocolate Cake / Gateau", icon: "🎂", sub: "Rich sponge cake" },
+            { id: "sw_pancakes", name: "Pancakes", icon: "🥞", sub: "Fluffy breakfast stack" },
+            { id: "sw_waffles", name: "Waffles", icon: "🧇", sub: "Crisp gridded pastry" },
+            { id: "sw_crepes", name: "Crêpes (Sweet or Savory)", icon: "🥞", badge: "🇫🇷", sub: "Thin French pancakes" },
+            { id: "sw_donuts", name: "Donuts / Beignets (Sfenj)", icon: "🍩", sub: "Fried sweet dough" },
+            { id: "sw_muffins", name: "Muffins / Cupcakes", icon: "🧁", sub: "Soft baked cakes" },
+            { id: "sw_cookies", name: "Cookies / Biscuits", icon: "🍪", sub: "Chocolate chip, butter, etc." },
+            { id: "sw_brownies", name: "Brownies", icon: "🍫", badge: "🍰", sub: "Fudgy chocolate squares" },
+            { id: "sw_tiramisu", name: "Tiramisu (Alcohol-Free)", icon: "🍰", badge: "☕", sub: "Coffee mascarpone dessert" },
+            { id: "sw_flan", name: "Flan / Crème Brûlée", icon: "🍮", sub: "Caramel custard" },
+            { id: "sw_rice_pudding", name: "Rice Pudding / Mahalabia", icon: "🥣", badge: "🥛", sub: "Creamy milk pudding" },
+            { id: "sw_halva", name: "Halva (Halwat Turk)", icon: "🍬", badge: "🌰", sub: "Sweet sesame confection" },
+            { id: "sw_popcorn", name: "Popcorn", icon: "🍿", sub: "Salted, buttered or caramel" },
+            { id: "sw_chips", name: "Potato Chips / Crisps", icon: "🥔", badge: "🧂", sub: "Crunchy salty snack" },
+            { id: "sw_crackers", name: "Crackers / Pretzels", icon: "🥨", sub: "Crunchy savory snacks" },
+            { id: "sw_jam", name: "Fruit Jam / Marmalade", icon: "🫙", badge: "🍓", sub: "Sweet fruit spread" }
+          ]
+        },
+        {
+          id: "beverages",
+          name: "Beverages (Halal)",
+          icon: "☕",
+          bg: "bg-cyan-50",
+          accent: "text-cyan-700",
+          items: [
+            { id: "bv_water", name: "Plain Water", icon: "💧", sub: "Still drinking water" },
+            { id: "bv_sparkling", name: "Sparkling / Mineral Water", icon: "🫧", badge: "💧", sub: "Carbonated water" },
+            { id: "bv_mint_tea", name: "Mint Tea (Atay)", icon: "🍵", badge: "🍃", sub: "Sweet green mint tea" },
+            { id: "bv_green_tea", name: "Green Tea / Matcha", icon: "🍵", sub: "Light antioxidant tea" },
+            { id: "bv_black_tea", name: "Black Tea / Chai", icon: "🫖", sub: "Plain or spiced with milk" },
+            { id: "bv_herbal_tea", name: "Herbal Tea (Chamomile / Hibiscus / Verbena)", icon: "🌺", badge: "🍵", sub: "Caffeine-free infusions" },
+            { id: "bv_black_coffee", name: "Espresso / Black Coffee", icon: "☕", sub: "Strong pure coffee" },
+            { id: "bv_latte", name: "Latte / Cappuccino / Flat White", icon: "☕", badge: "🥛", sub: "Milky espresso drinks" },
+            { id: "bv_iced_coffee", name: "Iced Coffee / Cold Brew", icon: "🧋", badge: "☕", sub: "Chilled coffee" },
+            { id: "bv_arabic_coffee", name: "Turkish / Arabic Coffee", icon: "☕", badge: "✨", sub: "Finely ground / spiced" },
+            { id: "bv_hot_choc", name: "Hot Chocolate", icon: "☕", badge: "🍫", sub: "Warm cocoa drink" },
+            { id: "bv_orange_juice", name: "Fresh Orange Juice", icon: "🧃", badge: "🍊", sub: "Freshly squeezed citrus" },
+            { id: "bv_apple_juice", name: "Apple Juice", icon: "🧃", badge: "🍎", sub: "Sweet fruit juice" },
+            { id: "bv_mango_juice", name: "Mango / Tropical Juice", icon: "🥭", badge: "🧃", sub: "Thick sweet nectar" },
+            { id: "bv_lemonade", name: "Lemonade (Cherbet / Mojito Mocktail)", icon: "🍋", badge: "🧊", sub: "Refreshing citrus drink" },
+            { id: "bv_smoothie", name: "Fruit Smoothies", icon: "🥤", badge: "🍓", sub: "Blended fruit & yogurt" },
+            { id: "bv_milkshake", name: "Milkshakes", icon: "🥤", badge: "🍨", sub: "Thick ice cream shake" },
+            { id: "bv_coconut_water", name: "Coconut Water", icon: "🥥", badge: "💧", sub: "Natural hydrating drink" },
+            { id: "bv_soda", name: "Soda / Cola / Fizzy Drinks", icon: "🥤", badge: "🫧", sub: "Carbonated soft drinks" },
+            { id: "bv_energy", name: "Energy Drinks", icon: "⚡", badge: "🥫", sub: "Caffeinated drinks" }
+          ]
+        }
+      ];
+
+      // Flatten lookup maps
+      const ALL_ITEMS = [];
+      const ITEM_BY_ID = {};
+      FOOD_CATEGORIES.forEach(cat => {
+        cat.items.forEach(item => {
+          const enriched = Object.assign({}, item, { categoryId: cat.id, categoryName: cat.name, catBg: cat.bg });
+          ALL_ITEMS.push(enriched);
+          ITEM_BY_ID[item.id] = enriched;
+        });
+      });
+
+      const STORAGE_KEY = "halal_food_prefs_v1";
+
+      const state = {
+        ratings: {}, // { [itemId]: 'like' | 'tolerate' | 'dislike' }
+        activeCategory: "all",
+        activeStatus: "all",
+        searchQuery: "",
+        friendName: "",
+        dietNotes: ""
+      };
+
+      // Safe localStorage helpers
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            if (parsed.ratings && typeof parsed.ratings === "object") {
+              Object.keys(parsed.ratings).forEach(k => {
+                if (ITEM_BY_ID[k] && ["like", "tolerate", "dislike"].includes(parsed.ratings[k])) {
+                  state.ratings[k] = parsed.ratings[k];
+                }
+              });
+            }
+            if (typeof parsed.friendName === "string") state.friendName = parsed.friendName;
+            if (typeof parsed.dietNotes === "string") state.dietNotes = parsed.dietNotes;
+          }
+        } catch (e) {
+          // Ignore storage errors in restricted environments
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            ratings: state.ratings,
+            friendName: state.friendName,
+            dietNotes: state.dietNotes
+          }));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      // DOM elements
+      const elCategoryTabs = document.getElementById("categoryTabs");
+      const elFoodContainer = document.getElementById("foodContainer");
+      const elEmptyState = document.getElementById("emptyState");
+      const elSearchInput = document.getElementById("searchInput");
+      const elBtnClearSearch = document.getElementById("btnClearSearch");
+      const elStatusFilters = document.getElementById("statusFilters");
+      const elFriendName = document.getElementById("friendName");
+      const elDietNotes = document.getElementById("dietNotes");
+
+      const elStatRated = document.getElementById("statRated");
+      const elStatTotal = document.getElementById("statTotal");
+      const elStatLike = document.getElementById("statLike");
+      const elStatTolerate = document.getElementById("statTolerate");
+      const elStatDislike = document.getElementById("statDislike");
+      const elTopRatedBadge = document.getElementById("topRatedBadge");
+      const elBottomRatedText = document.getElementById("bottomRatedText");
+      const elBarLike = document.getElementById("barLike");
+      const elBarTolerate = document.getElementById("barTolerate");
+      const elBarDislike = document.getElementById("barDislike");
+
+      const elShareModal = document.getElementById("shareModal");
+      const elSummaryOutput = document.getElementById("summaryOutput");
+      const elModalLikeCount = document.getElementById("modalLikeCount");
+      const elModalTolerateCount = document.getElementById("modalTolerateCount");
+      const elModalDislikeCount = document.getElementById("modalDislikeCount");
+      const elModalUnratedNote = document.getElementById("modalUnratedNote");
+      const elImportJsonInput = document.getElementById("importJsonInput");
+
+      const elResetModal = document.getElementById("resetModal");
+      const elToast = document.getElementById("toast");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        elToast.textContent = msg;
+        elToast.classList.remove("hidden-toast");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          elToast.classList.add("hidden-toast");
+        }, 2400);
+      }
+
+      function computeStats() {
+        let like = 0, tolerate = 0, dislike = 0;
+        const total = ALL_ITEMS.length;
+        Object.values(state.ratings).forEach(val => {
+          if (val === "like") like++;
+          else if (val === "tolerate") tolerate++;
+          else if (val === "dislike") dislike++;
+        });
+        return { like, tolerate, dislike, rated: like + tolerate + dislike, total };
+      }
+
+      function updateStatsUI() {
+        const s = computeStats();
+        elStatTotal.textContent = String(s.total);
+        elStatRated.textContent = String(s.rated);
+        elStatLike.textContent = String(s.like);
+        elStatTolerate.textContent = String(s.tolerate);
+        elStatDislike.textContent = String(s.dislike);
+        elTopRatedBadge.textContent = String(s.rated);
+        elBottomRatedText.textContent = s.rated + " / " + s.total + " rated";
+
+        const denom = s.total || 1;
+        elBarLike.style.width = ((s.like / denom) * 100).toFixed(2) + "%";
+        elBarTolerate.style.width = ((s.tolerate / denom) * 100).toFixed(2) + "%";
+        elBarDislike.style.width = ((s.dislike / denom) * 100).toFixed(2) + "%";
+      }
+
+      function renderCategoryTabs() {
+        const total = ALL_ITEMS.length;
+        const totalRated = Object.keys(state.ratings).length;
+
+        let html = `
+          <button type="button" data-cat="all" class="cat-pill ${state.activeCategory === "all" ? "active" : ""} whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 transition flex items-center gap-1.5">
+            <span>🌍 All</span>
+            <span class="text-[10px] opacity-75">(${totalRated}/${total})</span>
+          </button>
+        `;
+
+        FOOD_CATEGORIES.forEach(cat => {
+          let ratedInCat = 0;
+          cat.items.forEach(item => {
+            if (state.ratings[item.id]) ratedInCat++;
+          });
+          const isActive = state.activeCategory === cat.id;
+          html += `
+            <button type="button" data-cat="${cat.id}" class="cat-pill ${isActive ? "active" : ""} whitespace-nowrap px-3 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 transition flex items-center gap-1.5">
+              <span>${cat.icon} ${cat.name}</span>
+              <span class="text-[10px] opacity-75">(${ratedInCat}/${cat.items.length})</span>
+            </button>
+          `;
+        });
+
+        elCategoryTabs.innerHTML = html;
+      }
+
+      function itemMatchesFilters(item) {
+        if (state.activeCategory !== "all" && item.categoryId !== state.activeCategory) {
+          return false;
+        }
+        const rating = state.ratings[item.id] || null;
+        if (state.activeStatus === "unrated" && rating !== null) return false;
+        if (state.activeStatus === "like" && rating !== "like") return false;
+        if (state.activeStatus === "tolerate" && rating !== "tolerate") return false;
+        if (state.activeStatus === "dislike" && rating !== "dislike") return false;
+
+        if (state.searchQuery) {
+          const q = state.searchQuery.toLowerCase();
+          const hay = (item.name + " " + (item.sub || "") + " " + item.categoryName).toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }
+
+      function renderFoodGrid() {
+        const sectionsHtml = [];
+        let visibleCount = 0;
+
+        FOOD_CATEGORIES.forEach(cat => {
+          if (state.activeCategory !== "all" && state.activeCategory !== cat.id) return;
+
+          const matchedItems = cat.items.filter(item =>
+            itemMatchesFilters(Object.assign({}, item, { categoryId: cat.id, categoryName: cat.name }))
+          );
+          if (matchedItems.length === 0) return;
+
+          visibleCount += matchedItems.length;
+
+          let catRated = 0;
+          cat.items.forEach(i => { if (state.ratings[i.id]) catRated++; });
+
+          const cardsHtml = matchedItems.map(item => {
+            const val = state.ratings[item.id] || "";
+            const stateClass = val ? "state-" + val : "border-slate-200 bg-white";
+            return `
+              <div class="food-card ${stateClass} rounded-2xl border p-3 flex flex-col justify-between gap-2.5 shadow-xs" data-card-id="${item.id}">
+                <div class="flex items-center gap-3">
+                  <div class="food-pic ${cat.bg}">
+                    <span aria-hidden="true">${item.icon}</span>
+                    ${item.badge ? `<span class="food-pic-badge" aria-hidden="true">${item.badge}</span>` : ""}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-bold text-slate-900 leading-snug break-words">${item.name}</div>
+                    <div class="text-[11px] text-slate-500 truncate mt-0.5">${item.sub}</div>
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" data-rate="like" data-id="${item.id}" class="rate-btn rate-btn-like ${val === "like" ? "active" : "bg-white text-slate-700 border-slate-200 hover:border-emerald-400 hover:bg-emerald-50"} border rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+                    <span>😍</span><span>Like</span>
+                  </button>
+                  <button type="button" data-rate="tolerate" data-id="${item.id}" class="rate-btn rate-btn-tolerate ${val === "tolerate" ? "active" : "bg-white text-slate-700 border-slate-200 hover:border-amber-400 hover:bg-amber-50"} border rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+                    <span>😐</span><span>Tolerate</span>
+                  </button>
+                  <button type="button" data-rate="dislike" data-id="${item.id}" class="rate-btn rate-btn-dislike ${val === "dislike" ? "active" : "bg-white text-slate-700 border-slate-200 hover:border-rose-400 hover:bg-rose-50"} border rounded-xl py-1.5 px-1 text-[11px] font-bold flex items-center justify-center gap-1">
+                    <span>🙅‍♀️</span><span>No</span>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          sectionsHtml.push(`
+            <section class="space-y-3" data-section-cat="${cat.id}">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200">
+                <div class="flex items-center gap-2">
+                  <span class="text-xl">${cat.icon}</span>
+                  <h2 class="text-base sm:text-lg font-extrabold text-slate-900">${cat.name}</h2>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">
+                    ${catRated}/${cat.items.length}
+                  </span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-bulk-cat="${cat.id}" data-bulk-val="like" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition">
+                    All Like
+                  </button>
+                  <button type="button" data-bulk-cat="${cat.id}" data-bulk-val="dislike" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition">
+                    All No
+                  </button>
+                  <button type="button" data-bulk-cat="${cat.id}" data-bulk-val="clear" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 border border-slate-200 transition">
+                    Clear
+                  </button>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                ${cardsHtml}
+              </div>
+            </section>
+          `);
+        });
+
+        if (visibleCount === 0) {
+          elFoodContainer.innerHTML = "";
+          elEmptyState.classList.remove("hidden");
+        } else {
+          elEmptyState.classList.add("hidden");
+          elFoodContainer.innerHTML = sectionsHtml.join("");
+        }
+      }
+
+      function renderAll() {
+        updateStatsUI();
+        renderCategoryTabs();
+        renderFoodGrid();
+      }
+
+      function setRating(itemId, value) {
+        if (state.ratings[itemId] === value) {
+          delete state.ratings[itemId];
+        } else {
+          state.ratings[itemId] = value;
+        }
+        saveState();
+        updateStatsUI();
+        renderCategoryTabs();
+
+        // If a status filter is active, re-render the grid so moved items update immediately
+        if (state.activeStatus !== "all") {
+          renderFoodGrid();
+          return;
+        }
+
+        // Fast surgical DOM update for the tapped card (no scroll jump!)
+        const card = elFoodContainer.querySelector('[data-card-id="' + itemId + '"]');
+        if (card) {
+          const cur = state.ratings[itemId] || "";
+          card.classList.remove("state-like", "state-tolerate", "state-dislike", "border-slate-200", "bg-white");
+          if (cur) {
+            card.classList.add("state-" + cur);
+          } else {
+            card.classList.add("border-slate-200", "bg-white");
+          }
+
+          const btns = card.querySelectorAll("button[data-rate]");
+          btns.forEach(btn => {
+            const r = btn.getAttribute("data-rate");
+            const isAct = r === cur;
+            btn.classList.remove(
+              "active", "bg-white", "text-slate-700", "border-slate-200",
+              "hover:border-emerald-400", "hover:bg-emerald-50",
+              "hover:border-amber-400", "hover:bg-amber-50",
+              "hover:border-rose-400", "hover:bg-rose-50"
+            );
+            if (isAct) {
+              btn.classList.add("active");
+            } else {
+              btn.classList.add("bg-white", "text-slate-700", "border-slate-200");
+              if (r === "like") btn.classList.add("hover:border-emerald-400", "hover:bg-emerald-50");
+              if (r === "tolerate") btn.classList.add("hover:border-amber-400", "hover:bg-amber-50");
+              if (r === "dislike") btn.classList.add("hover:border-rose-400", "hover:bg-rose-50");
+            }
+          });
+
+          // Update category badge count in section header
+          const item = ITEM_BY_ID[itemId];
+          if (item) {
+            const cat = FOOD_CATEGORIES.find(c => c.id === item.categoryId);
+            const sec = elFoodContainer.querySelector('[data-section-cat="' + item.categoryId + '"]');
+            if (cat && sec) {
+              let cRated = 0;
+              cat.items.forEach(i => { if (state.ratings[i.id]) cRated++; });
+              const badge = sec.querySelector("h2 + span");
+              if (badge) badge.textContent = cRated + "/" + cat.items.length;
+            }
+          }
+        }
+      }
+
+      function applyBulkCategory(catId, action) {
+        const cat = FOOD_CATEGORIES.find(c => c.id === catId);
+        if (!cat) return;
+        cat.items.forEach(item => {
+          if (action === "clear") {
+            delete state.ratings[item.id];
+          } else {
+            state.ratings[item.id] = action;
+          }
+        });
+        saveState();
+        renderAll();
+        if (action === "clear") {
+          showToast("Cleared " + cat.name);
+        } else {
+          showToast("Marked all " + cat.name + " as " + (action === "like" ? "Like" : "Don't Like"));
+        }
+      }
+
+      function buildSummaryText() {
+        const s = computeStats();
+        const lines = [];
+        lines.push("🍽️ HALAL FOOD PREFERENCES" + (state.friendName.trim() ? " — " + state.friendName.trim() : ""));
+        lines.push("Rated: " + s.rated + "/" + s.total + " | 😍 Like: " + s.like + " | 😐 Tolerate: " + s.tolerate + " | 🙅‍♀️ Don't Like: " + s.dislike);
+        if (state.dietNotes.trim()) {
+          lines.push("📝 Notes / Allergies: " + state.dietNotes.trim());
+        }
+        lines.push("");
+
+        const groups = [
+          { key: "like", title: "😍 FOODS I LIKE (Love eating)" },
+          { key: "tolerate", title: "😐 FOODS I TOLERATE (Okay sometimes, not every day)" },
+          { key: "dislike", title: "🙅‍♀️ FOODS I DON'T LIKE (Don't eat at all)" }
+        ];
+
+        groups.forEach(g => {
+          lines.push("=== " + g.title + " ===");
+          let anyInGroup = false;
+          FOOD_CATEGORIES.forEach(cat => {
+            const names = cat.items
+              .filter(item => state.ratings[item.id] === g.key)
+              .map(item => item.name);
+            if (names.length > 0) {
+              anyInGroup = true;
+              lines.push("• " + cat.name + ": " + names.join(", "));
+            }
+          });
+          if (!anyInGroup) {
+            lines.push("(None selected yet)");
+          }
+          lines.push("");
+        });
+
+        return lines.join("\n").trim();
+      }
+
+      function openShareModal() {
+        const s = computeStats();
+        elModalLikeCount.textContent = String(s.like);
+        elModalTolerateCount.textContent = String(s.tolerate);
+        elModalDislikeCount.textContent = String(s.dislike);
+        const unrated = s.total - s.rated;
+        elModalUnratedNote.textContent = unrated > 0 ? unrated + " unrated" : "All items rated!";
+        elSummaryOutput.value = buildSummaryText();
+        elShareModal.classList.remove("hidden");
+      }
+
+      function copyTextSafe(text) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            showToast("Copied! Paste it into WhatsApp or chat");
+          }).catch(() => {
+            fallbackCopy(text);
+          });
+        } else {
+          fallbackCopy(text);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("Copied! Paste it into WhatsApp or chat");
+        } catch (e) {
+          showToast("Select the text box and copy manually");
+        }
+        document.body.removeChild(ta);
+      }
+
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // Event Listeners
+      elCategoryTabs.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-cat]");
+        if (!btn) return;
+        state.activeCategory = btn.getAttribute("data-cat");
+        renderCategoryTabs();
+        renderFoodGrid();
+      });
+
+      elStatusFilters.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-status]");
+        if (!btn) return;
+        state.activeStatus = btn.getAttribute("data-status");
+        elStatusFilters.querySelectorAll("button[data-status]").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderFoodGrid();
+      });
+
+      elSearchInput.addEventListener("input", () => {
+        state.searchQuery = elSearchInput.value.trim();
+        elBtnClearSearch.classList.toggle("hidden", !state.searchQuery);
+        renderFoodGrid();
+      });
+
+      elBtnClearSearch.addEventListener("click", () => {
+        elSearchInput.value = "";
+        state.searchQuery = "";
+        elBtnClearSearch.classList.add("hidden");
+        renderFoodGrid();
+      });
+
+      document.getElementById("btnClearFilters").addEventListener("click", () => {
+        elSearchInput.value = "";
+        state.searchQuery = "";
+        state.activeCategory = "all";
+        state.activeStatus = "all";
+        elBtnClearSearch.classList.add("hidden");
+        elStatusFilters.querySelectorAll("button[data-status]").forEach(b => {
+          b.classList.toggle("active", b.getAttribute("data-status") === "all");
+        });
+        renderAll();
+      });
+
+      elFoodContainer.addEventListener("click", (e) => {
+        const rateBtn = e.target.closest("button[data-rate]");
+        if (rateBtn) {
+          setRating(rateBtn.getAttribute("data-id"), rateBtn.getAttribute("data-rate"));
+          return;
+        }
+        const bulkBtn = e.target.closest("button[data-bulk-cat]");
+        if (bulkBtn) {
+          applyBulkCategory(bulkBtn.getAttribute("data-bulk-cat"), bulkBtn.getAttribute("data-bulk-val"));
+        }
+      });
+
+      elFriendName.addEventListener("input", () => {
+        state.friendName = elFriendName.value;
+        saveState();
+      });
+
+      elDietNotes.addEventListener("input", () => {
+        state.dietNotes = elDietNotes.value;
+        saveState();
+      });
+
+      document.getElementById("btnShareTop").addEventListener("click", openShareModal);
+      document.getElementById("btnShareBottom").addEventListener("click", openShareModal);
+      document.getElementById("btnCloseModal").addEventListener("click", () => elShareModal.classList.add("hidden"));
+      elShareModal.addEventListener("click", (e) => {
+        if (e.target === elShareModal) elShareModal.classList.add("hidden");
+      });
+
+      document.getElementById("btnCopySummary").addEventListener("click", () => {
+        copyTextSafe(elSummaryOutput.value);
+      });
+
+      document.getElementById("btnDownloadTxt").addEventListener("click", () => {
+        const slug = (state.friendName.trim() || "friend").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        triggerDownload("halal_food_preferences_" + slug + ".txt", elSummaryOutput.value, "text/plain;charset=utf-8");
+        showToast("Downloaded .TXT summary!");
+      });
+
+      document.getElementById("btnDownloadJson").addEventListener("click", () => {
+        const slug = (state.friendName.trim() || "friend").toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        const payload = JSON.stringify({
+          friendName: state.friendName,
+          dietNotes: state.dietNotes,
+          ratings: state.ratings,
+          exportedAt: new Date().toISOString()
+        }, null, 2);
+        triggerDownload("halal_food_preferences_" + slug + ".json", payload, "application/json;charset=utf-8");
+        showToast("Downloaded JSON backup!");
+      });
+
+      document.getElementById("btnImportJson").addEventListener("click", () => {
+        const raw = elImportJsonInput.value.trim();
+        if (!raw) {
+          showToast("Paste JSON first");
+          return;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== "object" || !parsed.ratings) {
+            throw new Error("Invalid format");
+          }
+          state.ratings = {};
+          Object.keys(parsed.ratings).forEach(k => {
+            if (ITEM_BY_ID[k] && ["like", "tolerate", "dislike"].includes(parsed.ratings[k])) {
+              state.ratings[k] = parsed.ratings[k];
+            }
+          });
+          if (typeof parsed.friendName === "string") {
+            state.friendName = parsed.friendName;
+            elFriendName.value = state.friendName;
+          }
+          if (typeof parsed.dietNotes === "string") {
+            state.dietNotes = parsed.dietNotes;
+            elDietNotes.value = state.dietNotes;
+          }
+          saveState();
+          renderAll();
+          openShareModal();
+          elImportJsonInput.value = "";
+          showToast("Ratings restored successfully!");
+        } catch (err) {
+          showToast("Invalid JSON format");
+        }
+      });
+
+      document.getElementById("btnResetTop").addEventListener("click", () => {
+        elResetModal.classList.remove("hidden");
+      });
+      document.getElementById("btnCancelReset").addEventListener("click", () => {
+        elResetModal.classList.add("hidden");
+      });
+      elResetModal.addEventListener("click", (e) => {
+        if (e.target === elResetModal) elResetModal.classList.add("hidden");
+      });
+      document.getElementById("btnConfirmReset").addEventListener("click", () => {
+        state.ratings = {};
+        state.friendName = "";
+        state.dietNotes = "";
+        elFriendName.value = "";
+        elDietNotes.value = "";
+        saveState();
+        renderAll();
+        elResetModal.classList.add("hidden");
+        showToast("All ratings cleared");
+      });
+
+      document.getElementById("btnScrollTop").addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+
+      // Initialize
+      loadState();
+      elFriendName.value = state.friendName;
+      elDietNotes.value = state.dietNotes;
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
